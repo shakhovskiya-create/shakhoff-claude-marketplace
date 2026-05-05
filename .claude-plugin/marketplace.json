@@ -1,0 +1,74 @@
+{
+  "name": "shakhoff-claude-marketplace",
+  "owner": {
+    "name": "Anton Shakhovskiy",
+    "email": "shakhovskiy.a@gmail.com",
+    "url": "https://github.com/shakhovskiya-create"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for AI-driven software development: complete SDLC kit, sprint orchestration with discipline, deep audit, and more.",
+    "version": "0.3.0"
+  },
+  "plugins": [
+    {
+      "name": "solo-sdlc",
+      "source": "./plugins/solo-sdlc",
+      "description": "Complete SDLC kit for solo developers using Claude Code. Six-phase pipeline (Discovery \u2192 Requirements \u2192 Architecture \u2192 Implementation \u2192 Verification \u2192 Ship) with TDD methodology, multi-perspective code review, deep verification, ADR/PRD writing, DDD modeling, design system management, autonomous overnight loops, and Karpathy code discipline. Was previously distributed as kit (manual copy) - now first-class plugin. Complements ai-scrum (which adds hard discipline hooks and sprint state machine).",
+      "version": "1.0.0",
+      "category": "sdlc",
+      "tags": [
+        "sdlc",
+        "tdd",
+        "code-review",
+        "verification",
+        "adr",
+        "prd",
+        "architecture",
+        "ddd",
+        "code-discipline",
+        "karpathy",
+        "design-system",
+        "sub-agents",
+        "overnight",
+        "autonomous"
+      ]
+    },
+    {
+      "name": "sdlc-audit",
+      "source": "./plugins/sdlc-audit",
+      "description": "Deep one-shot SDLC audit: architecture, domain logic, code, tests, security, docs, deployment. Generates actionable backlog. Multi-language: Python, JS/TS, Go. v0.2.0+ integrates with ai-scrum for execution discipline.",
+      "version": "0.2.0",
+      "category": "audit",
+      "tags": [
+        "audit",
+        "sdlc",
+        "tdd",
+        "architecture",
+        "security",
+        "code-quality"
+      ]
+    },
+    {
+      "name": "ai-scrum",
+      "source": "./plugins/ai-scrum",
+      "description": "Universal sprint orchestrator for AI agents. Applies Scrum-like discipline to any development task: context investigation, task decomposition with AC/DoR/DoD, hard execution gates, internal SE review, optional Codex external review, HTML reports with design system integration, LSP-based code analysis, issue tracker MCP integration. Works as platform - any plugin can declare sprint_required and ai-scrum orchestrates execution. v0.1.2: kit integration.",
+      "version": "0.1.2",
+      "category": "discipline",
+      "tags": [
+        "sprint",
+        "scrum",
+        "discipline",
+        "execution",
+        "tdd",
+        "test-first",
+        "definition-of-done",
+        "definition-of-ready",
+        "acceptance-criteria",
+        "code-review",
+        "lsp",
+        "html-report",
+        "issue-tracker"
+      ]
+    }
+  ]
+}

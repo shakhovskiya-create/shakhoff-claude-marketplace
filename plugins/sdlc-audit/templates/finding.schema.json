@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Audit Finding",
+  "description": "Schema for individual audit findings produced by sdlc-audit plugin",
+  "type": "object",
+  "required": [
+    "phase",
+    "category",
+    "severity",
+    "title",
+    "evidence",
+    "impact",
+    "fix_prompt",
+    "verification_checklist",
+    "effort"
+  ],
+  "properties": {
+    "id": {
+      "type": ["string", "null"],
+      "description": "Sequential ID assigned by findings-classifier (e.g. CRITICAL-001). null before classification.",
+      "pattern": "^(BLOCKER|CRITICAL|HIGH|MEDIUM|LOW|INFO|CODEX)-\\d{3}$"
+    },
+    "phase": {
+      "type": "string",
+      "enum": ["architecture", "domain", "code", "tests", "security", "docs", "deploy"],
+      "description": "Which audit phase produced this finding"
+    },
+    "category": {
+      "type": "string",
+      "description": "Subcategory within phase. Examples: layering, complexity, secrets, coverage, drift",
+      "minLength": 2
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["BLOCKER", "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"],
+      "description": "Severity level. See findings-classifier skill for rubric."
+    },
+    "title": {
+      "type": "string",
+      "description": "Short summary of the finding (one sentence)",
+      "minLength": 10,
+      "maxLength": 200
+    },
+    "evidence": {
+      "type": "array",
+      "description": "Concrete evidence pointing to specific files/lines",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["file"],
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "Path relative to project root"
+          },
+          "line": {
+            "type": ["integer", "null"],
+            "description": "Line number, null if file-level finding"
+          },
+          "snippet": {
+            "type": ["string", "null"],
+            "description": "Code snippet (with secrets redacted if applicable)"
+          }
+        }
+      }
+    },
+    "impact": {
+      "type": "string",
+      "description": "What happens if this is not fixed",
+      "minLength": 20
+    },
+    "fix_prompt": {
+      "type": "string",
+      "description": "Ready-to-paste instruction for /audit:fix command. Should be specific and actionable.",
+      "minLength": 30
+    },
+    "verification_checklist": {
+      "type": "array",
+      "description": "Objectively verifiable steps to confirm the fix",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 10
+      }
+    },
+    "effort": {
+      "type": "string",
+      "enum": ["XS", "S", "M", "L", "XL"],
+      "description": "Estimated effort: XS<30min, S<2h, M<8h, L<3d, XL>1w"
+    },
+    "risk_if_ignored": {
+      "type": "string",
+      "enum": ["HIGH", "MEDIUM", "LOW"],
+      "description": "Risk level if not addressed. Optional but recommended."
+    },
+    "originally_found_in": {
+      "type": "array",
+      "description": "Phase(s) that originally surfaced this finding (after dedup)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "related_findings": {
+      "type": "array",
+      "description": "IDs of related findings (cross-phase correlations)",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": ["open", "fixed", "stale", "cannot-reproduce", "needs-deeper-fix", "deferred"],
+      "default": "open",
+      "description": "Lifecycle status. Updated by /audit:fix."
+    },
+    "fixed_at": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "description": "Timestamp when status changed to fixed"
+    },
+    "fixed_in_commit": {
+      "type": ["string", "null"],
+      "description": "Git commit hash that fixed this finding"
+    },
+    "tool_source": {
+      "type": ["string", "null"],
+      "description": "If finding came from a tool (bandit, gosec, etc.), tool name and rule ID"
+    },
+    "false_positive_risk": {
+      "type": "string",
+      "enum": ["none", "low", "medium", "high"],
+      "default": "none",
+      "description": "Estimated false positive risk based on detection method"
+    }
+  }
+}

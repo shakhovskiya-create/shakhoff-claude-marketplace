@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{TASK_NAME}} — Sprint Report</title>
+<style>
+{{INLINE_STYLES}}
+</style>
+</head>
+<body>
+
+<header class="report-header">
+  <div class="report-header__brand">
+    {{BRAND_LOGO_OR_TEXT}}
+  </div>
+  <div class="report-header__meta">
+    <h1 class="report-title">{{TASK_NAME}}</h1>
+    <div class="report-meta">
+      <span class="meta-item"><strong>Started:</strong> {{STARTED}}</span>
+      <span class="meta-item"><strong>Completed:</strong> {{COMPLETED}}</span>
+      <span class="meta-item"><strong>Duration:</strong> {{DURATION}}</span>
+      <span class="meta-item"><strong>Verdict:</strong> <span class="verdict verdict--{{VERDICT_CLASS}}">{{VERDICT}}</span></span>
+    </div>
+  </div>
+</header>
+
+<nav class="report-nav">
+  <a href="#overview">Overview</a>
+  <a href="#timeline">Timeline</a>
+  <a href="#sprints">Sprints</a>
+  <a href="#reviews">Reviews</a>
+  <a href="#findings">Findings</a>
+  <a href="#retrospective">Retrospective</a>
+  <a href="#handoff">HANDOFF</a>
+</nav>
+
+<main class="report-content">
+
+<section id="overview" class="section">
+  <h2>Overview</h2>
+  <div class="overview-grid">
+    <div class="stat-card">
+      <div class="stat-card__label">Sprints</div>
+      <div class="stat-card__value">{{SPRINTS_COUNT}}</div>
+      <div class="stat-card__sub">{{SPRINTS_PASSED}}/{{SPRINTS_COUNT}} passed</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Tasks</div>
+      <div class="stat-card__value">{{TASKS_COUNT}}</div>
+      <div class="stat-card__sub">{{TASKS_DONE}}/{{TASKS_COUNT}} done</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Time variance</div>
+      <div class="stat-card__value">{{TIME_VARIANCE}}</div>
+      <div class="stat-card__sub">vs estimated</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Findings</div>
+      <div class="stat-card__value">{{FINDINGS_COUNT}}</div>
+      <div class="stat-card__sub">{{FINDINGS_BREAKDOWN}}</div>
+    </div>
+  </div>
+  
+  <div class="goal-statement">
+    <h3>Sprint cycle goal</h3>
+    <p>{{TASK_GOAL}}</p>
+    <div class="goal-achievement goal-achievement--{{GOAL_CLASS}}">
+      {{GOAL_ACHIEVEMENT}}
+    </div>
+  </div>
+</section>
+
+<section id="timeline" class="section">
+  <h2>Timeline</h2>
+  <div class="timeline">
+    {{TIMELINE_ITEMS}}
+    <!-- Each sprint: 
+    <div class="timeline-item timeline-item--passed">
+      <div class="timeline-marker"></div>
+      <div class="timeline-content">
+        <h3>Sprint 1: Discovery</h3>
+        <div class="timeline-meta">15min estimated → 18min actual (+20%)</div>
+        <div class="timeline-bar">
+          <div class="timeline-bar__estimated" style="width: 80%"></div>
+          <div class="timeline-bar__actual" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+    -->
+  </div>
+</section>
+
+<section id="sprints" class="section">
+  <h2>Sprints</h2>
+  {{SPRINTS_DETAIL}}
+  <!-- Each sprint expanded:
+  <details class="sprint-detail">
+    <summary class="sprint-detail__header">
+      <span class="sprint-status sprint-status--passed">PASSED</span>
+      <h3>Sprint 1: Discovery</h3>
+      <span class="sprint-meta">8 of 8 steps done</span>
+    </summary>
+    <div class="sprint-detail__body">
+      <h4>Goal</h4>
+      <p>...</p>
+      <h4>Increment</h4>
+      <ul>...</ul>
+      <h4>Steps</h4>
+      <table class="steps-table">
+        <thead><tr><th>Step</th><th>Status</th><th>Time</th><th>Notes</th></tr></thead>
+        <tbody>...</tbody>
+      </table>
+      <h4>DoD</h4>
+      <ul class="dod-checklist">...</ul>
+    </div>
+  </details>
+  -->
+</section>
+
+<section id="reviews" class="section">
+  <h2>Reviews</h2>
+  
+  <div class="review-block">
+    <h3>Internal SE Review</h3>
+    {{INTERNAL_REVIEWS}}
+    <!-- Per sprint:
+    <div class="review-card review-card--passed">
+      <h4>Sprint 1 — PASSED</h4>
+      <ul>
+        <li class="finding finding--minor">Minor: Consider extracting helper</li>
+      </ul>
+    </div>
+    -->
+  </div>
+
+  <div class="review-block">
+    <h3>External Codex Review</h3>
+    {{EXTERNAL_REVIEWS}}
+    <!-- Or "Not available - codex-plugin-cc not installed" -->
+  </div>
+</section>
+
+<section id="findings" class="section">
+  <h2>Findings</h2>
+  {{FINDINGS_SECTION}}
+  <!-- 
+  If task type produces findings (e.g., audit):
+  
+  <div class="findings-summary">
+    <div class="severity-bar">
+      <div class="severity-bar__blocker" style="width: 5%">2 BLOCKER</div>
+      <div class="severity-bar__critical" style="width: 15%">8 CRITICAL</div>
+      ...
+    </div>
+  </div>
+  
+  <div class="findings-list">
+    <details class="finding-item">...</details>
+  </div>
+  
+  Or "No findings produced for this task type."
+  -->
+</section>
+
+<section id="retrospective" class="section">
+  <h2>Retrospective</h2>
+  <div class="retrospective">
+    <div class="retro-section">
+      <h3>What went well</h3>
+      {{WENT_WELL}}
+    </div>
+    <div class="retro-section">
+      <h3>What didn't go well</h3>
+      {{DIDNT_GO_WELL}}
+    </div>
+    <div class="retro-section">
+      <h3>Lessons learned</h3>
+      {{LESSONS}}
+    </div>
+    <div class="retro-section">
+      <h3>Action items</h3>
+      {{ACTION_ITEMS}}
+    </div>
+  </div>
+</section>
+
+<section id="handoff" class="section">
+  <h2>HANDOFF Update</h2>
+  <p class="section-description">
+    These items were appended to project HANDOFF.md by this sprint cycle:
+  </p>
+  <div class="handoff-update">
+    {{HANDOFF_UPDATE_CONTENT}}
+  </div>
+</section>
+
+</main>
+
+<footer class="report-footer">
+  <p>Generated by <strong>ai-scrum</strong> plugin v{{PLUGIN_VERSION}}</p>
+  <p class="report-footer__sub">{{GENERATION_TIMESTAMP}}</p>
+</footer>
+
+</body>
+</html>

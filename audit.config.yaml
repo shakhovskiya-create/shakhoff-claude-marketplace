@@ -1,0 +1,58 @@
+# Audit config для самого репозитория shakhoff-claude-marketplace
+# 
+# Применяется когда хочешь запустить /audit:full на репо плагина (self-audit).
+# Так как сам репо - это markdown-based плагины, applicable аудит ограничен.
+#
+# Использование:
+#   cd /path/to/shakhoff-claude-marketplace
+#   /audit:full --depth=quick
+
+scope:
+  # В marketplace репо нет кода - только markdown и JSON
+  # Аудит focuses на структурную консистентность плагинов
+  include:
+    - plugins/
+    - .claude-plugin/
+  
+  exclude:
+    - "node_modules/"
+    - ".git/"
+    - "docs/audit/"
+
+depth:
+  # Marketplace - не код, deep аудит избыточен
+  default: quick
+
+# В отсутствии production кода - severity rules смягчены
+severity_overrides:
+  # Большинство code-level findings нерелевантны
+  - rule: "*"
+    phase: "code"
+    severity: INFO
+    reason: "marketplace repo не содержит executable код"
+  
+  # Tests тоже не релевантны
+  - rule: "*"
+    phase: "tests"
+    severity: INFO
+    reason: "marketplace плагины - markdown spec'и, не testable код"
+
+# Audit для marketplace акцентирует:
+# 1. Documentation completeness (docs phase)
+# 2. Architecture (структурная консистентность плагинов)
+# 3. Security (нет секретов в плагинах)
+# 4. Deploy (manifest валидность для каждого плагина)
+
+reporting:
+  output_dir: "docs/audit"
+
+# Self-audit checks специфичные для marketplace:
+custom_checks:
+  marketplace_consistency:
+    - description: "Каждый плагин в plugins/ зарегистрирован в .claude-plugin/marketplace.json"
+    - description: "Версия в marketplace.json sync с plugin.json каждого плагина"
+    - description: "Каждый плагин имеет README.md и INSTALL.md"
+    - description: "Каждый SKILL.md имеет валидный frontmatter (name, description)"
+    - description: "Каждый command.md имеет валидный frontmatter (description)"
+    - description: "Каждый agent.md имеет валидный frontmatter (name, description, tools)"
+    - description: "Cross-references между skills/agents/commands валидны"

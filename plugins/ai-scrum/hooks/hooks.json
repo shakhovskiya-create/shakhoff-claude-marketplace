@@ -1,0 +1,48 @@
+{
+  "hooks": [
+    {
+      "name": "pre-tool-use-checkin",
+      "type": "pre-tool-use",
+      "script": "pre-tool-use-checkin.sh",
+      "description": "Reminds executor to checkin if no recent activity logged. Strict mode: BLOCKS tool usage. Lenient/permissive: WARN only.",
+      "applies_to_tools": ["Bash", "Edit", "Write", "Create"],
+      "exit_codes": {
+        "0": "allow",
+        "1": "block (strict mode)",
+        "2": "warn (lenient mode)"
+      }
+    },
+    {
+      "name": "pre-tool-use-test-first",
+      "type": "pre-tool-use",
+      "script": "pre-tool-use-test-first.sh",
+      "description": "Blocks production code edits when no test changes preceded in current task. Non-negotiable in strict and lenient modes.",
+      "applies_to_tools": ["Edit", "Write", "Create"],
+      "exit_codes": {
+        "0": "allow",
+        "1": "block (test-first violation)",
+        "2": "warn (permissive mode only)"
+      }
+    },
+    {
+      "name": "stop-validation-gate",
+      "type": "stop",
+      "script": "stop-validation-gate.sh",
+      "description": "Hard gate before agent can send final response. Blocks if active sprint not properly closed (DoD failed) or retrospective missing.",
+      "exit_codes": {
+        "0": "allow stop",
+        "1": "block stop (sprint state inconsistent)"
+      }
+    },
+    {
+      "name": "post-tool-use-tracker",
+      "type": "post-tool-use",
+      "script": "post-tool-use-tracker.sh",
+      "description": "Silent tracking of tool usage to .sprints/active/tool-history.log. Used by checkin-validator for honesty checks.",
+      "applies_to_tools": ["Bash", "Edit", "Write", "Create", "Read"],
+      "exit_codes": {
+        "0": "always succeeds (silent)"
+      }
+    }
+  ]
+}

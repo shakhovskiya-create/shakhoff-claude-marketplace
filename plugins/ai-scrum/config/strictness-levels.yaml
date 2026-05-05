@@ -1,0 +1,82 @@
+# Strictness level definitions for ai-scrum plugin
+# Selected via .sprints/config.yaml field 'strictness'
+
+strict:
+  description: "Hard discipline - hooks BLOCK, all reviews REQUIRED. Default per design."
+  
+  hooks:
+    pre_tool_use_checkin:
+      action: BLOCK
+      grace_period_minutes: 5
+    
+    pre_tool_use_test_first:
+      action: BLOCK
+      auto_exempt_paths: true   # still respect auto-exempt paths
+    
+    stop_validation_gate:
+      action: BLOCK
+      block_on_minor_issues: true
+  
+  reviews:
+    internal_se: REQUIRED
+    external_codex: REQUIRED_IF_AVAILABLE
+    decomposition: REQUIRED
+    handoff_validation: REQUIRED
+  
+  dod:
+    fail_on_warning: true
+    require_all_mandatory: true
+    require_all_applicable_conditional: true
+
+lenient:
+  description: "Reminders not blocks. Test-first still BLOCK (non-negotiable). Internal review required."
+  
+  hooks:
+    pre_tool_use_checkin:
+      action: WARN
+      grace_period_minutes: 10
+    
+    pre_tool_use_test_first:
+      action: BLOCK   # test-first is non-negotiable even in lenient
+      auto_exempt_paths: true
+    
+    stop_validation_gate:
+      action: BLOCK_MAJOR_ONLY  # blocks only major issues, warns on minor
+      block_on_minor_issues: false
+  
+  reviews:
+    internal_se: REQUIRED
+    external_codex: OPTIONAL
+    decomposition: REQUIRED
+    handoff_validation: REQUIRED
+  
+  dod:
+    fail_on_warning: false
+    require_all_mandatory: true
+    require_all_applicable_conditional: false  # warn but don't block
+
+permissive:
+  description: "Almost-no-discipline mode for quick experiments. Use with caution."
+  
+  hooks:
+    pre_tool_use_checkin:
+      action: SILENT
+    
+    pre_tool_use_test_first:
+      action: WARN  # warn only, no block (only level where test-first relaxed)
+      auto_exempt_paths: true
+    
+    stop_validation_gate:
+      action: BLOCK_CRITICAL_ONLY  # only blocks catastrophic state
+      block_on_minor_issues: false
+  
+  reviews:
+    internal_se: OPTIONAL
+    external_codex: OPTIONAL
+    decomposition: OPTIONAL
+    handoff_validation: OPTIONAL
+  
+  dod:
+    fail_on_warning: false
+    require_all_mandatory: false
+    require_all_applicable_conditional: false

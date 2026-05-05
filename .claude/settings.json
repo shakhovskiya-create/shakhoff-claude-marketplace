@@ -1,0 +1,26 @@
+{
+  "$comment": "Settings для самого репо shakhoff-claude-marketplace. Позволяет запускать audit-плагин на самом этом репо для self-audit.",
+  "permissions": {
+    "allow": [
+      "Bash(find:*)",
+      "Bash(grep:*)",
+      "Bash(cat:*)",
+      "Bash(ls:*)",
+      "Bash(jq:*)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(git status)",
+      "Bash(git rev-parse:*)",
+      "Read",
+      "Glob",
+      "Grep"
+    ],
+    "deny": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(rm:*)",
+      "Bash(mv:*)"
+    ]
+  },
+  "$marketplace_paths_note": "Если sdlc-audit плагин не установлен из marketplace, можно подключить локально через: /plugin marketplace add file:///abs/path/to/shakhoff-claude-marketplace"
+}

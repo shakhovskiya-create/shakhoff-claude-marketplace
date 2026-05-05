@@ -1,0 +1,27 @@
+{
+  "name": "solo-sdlc",
+  "version": "1.0.0",
+  "description": "Complete SDLC kit for solo developers using Claude Code. Six-phase pipeline (Discovery → Requirements → Architecture → Implementation → Verification → Ship) with TDD methodology, multi-perspective code review, deep verification, ADR/PRD writing, DDD modeling, design system management, autonomous overnight loops, and Karpathy code discipline rules. Was previously distributed as kit (manual copy) - now first-class plugin. Complements ai-scrum plugin (which adds hard discipline hooks and sprint state machine). Based on philosophy: plan first, verify always, recommend after every phase.",
+  "author": {
+    "name": "Anton Shakhovskiy",
+    "email": "shakhovskiy.a@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": [
+    "sdlc",
+    "tdd",
+    "code-review",
+    "verification",
+    "adr",
+    "prd",
+    "architecture",
+    "ddd",
+    "code-discipline",
+    "karpathy",
+    "design-system",
+    "sub-agents",
+    "overnight",
+    "autonomous"
+  ],
+  "homepage": "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace/tree/main/plugins/solo-sdlc"
+}

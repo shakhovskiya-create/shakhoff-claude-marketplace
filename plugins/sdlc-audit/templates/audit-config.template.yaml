@@ -1,0 +1,147 @@
+# SDLC Audit Configuration
+# Place this file as `audit.config.yaml` in your project root to customize audit behavior.
+# All sections are optional - defaults work for most projects.
+
+# ============================================================
+# Scope: what to include/exclude in the audit
+# ============================================================
+scope:
+  # Paths to include (default: entire project)
+  # include:
+  #   - src/
+  #   - apps/
+  
+  # Paths to exclude
+  exclude:
+    # Default exclusions (always applied)
+    - "node_modules/"
+    - ".venv/"
+    - "venv/"
+    - "__pycache__/"
+    - "vendor/"
+    - "dist/"
+    - "build/"
+    - "coverage/"
+    - ".next/"
+    - ".nuxt/"
+    - "target/"
+    
+    # Project-specific exclusions (uncomment as needed)
+    # - "scripts/legacy_*.py"
+    # - "**/migrations/*.py"
+    # - "tests/fixtures/"
+
+# ============================================================
+# Depth defaults (override per phase if needed)
+# ============================================================
+depth:
+  # Default depth for /audit:full
+  default: standard  # quick | standard | deep
+  
+  # Per-phase overrides (rarely needed)
+  # architecture: deep
+  # tests: quick   # to skip mutation testing
+
+# ============================================================
+# Severity overrides
+# ============================================================
+severity_overrides:
+  # Downgrade specific tool rules
+  # - rule: "bandit:B101"  # assert_used
+  #   severity: LOW
+  #   reason: "We use asserts in dev only, removed in production via -O flag"
+  
+  # Bump up specific patterns
+  # - pattern: "settings/prod.*"
+  #   severity_bump: 1
+  #   reason: "Issues in production config are higher priority"
+
+# ============================================================
+# Custom thresholds
+# ============================================================
+thresholds:
+  # Coverage gates
+  coverage:
+    statement_min: 60   # files below this trigger MEDIUM finding
+    branch_min: 50      # branch coverage minimum
+    hot_file_min: 80    # hot files (top-20 changed) need higher coverage
+  
+  # Complexity gates
+  complexity:
+    cyclomatic_warning: 15   # MEDIUM finding above this
+    cyclomatic_high: 30      # HIGH finding above this
+    cyclomatic_critical: 40  # CRITICAL finding above this
+    
+  # Module size
+  module_size:
+    file_lines_warning: 500
+    file_lines_high: 1000
+    file_lines_critical: 2000
+
+# ============================================================
+# Tooling configuration
+# ============================================================
+tooling:
+  # Force-skip specific tools (e.g., if known broken in your environment)
+  skip_tools: []
+    # - mutmut       # too slow for large codebase
+    # - go-mutesting # immature for our use case
+  
+  # Custom tool configurations
+  # python:
+  #   bandit_config: ".bandit"
+  #   ruff_config: "pyproject.toml"
+  # js_ts:
+  #   eslint_config: ".eslintrc.json"
+  # go:
+  #   golangci_config: ".golangci.yml"
+
+# ============================================================
+# Codex integration
+# ============================================================
+codex:
+  # Enable automatic Codex second-opinion in deep mode
+  # Default: false (Codex must be invoked explicitly via /audit:codex)
+  auto_invoke_in_deep: false
+  
+  # Fallback when Codex unavailable (RF geoblock, API down)
+  fallback_model: "deepseek/deepseek-v4-pro"
+  fallback_provider: "openrouter"
+
+# ============================================================
+# Reporting
+# ============================================================
+reporting:
+  # Where to put audit reports
+  output_dir: "docs/audit"
+  
+  # Keep N most recent audits, archive older
+  retain_count: 10
+  
+  # Include numerical metrics?
+  include_metrics: true
+  
+  # Format: markdown only (default) or also html/pdf
+  formats:
+    - markdown
+
+# ============================================================
+# Project-specific knowledge
+# ============================================================
+project:
+  # Domain glossary file - audit will cross-reference for ubiquitous language
+  # glossary: "docs/glossary.md"
+  
+  # Project context brief (for domain audit)
+  # context_brief: "docs/specs/_project-context/brief.md"
+  
+  # Known frameworks (auto-detected by default, can override)
+  # frameworks:
+  #   python: [django, drf, celery]
+  #   typescript: [react, vite]
+  
+  # Production environment markers (helps prioritize findings)
+  # production_paths:
+  #   - "settings/prod.py"
+  #   - "infra/prod/"
+  #   - ".github/workflows/deploy-prod.yml"
