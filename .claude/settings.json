@@ -16,7 +16,6 @@
       "Grep"
     ],
     "deny": [
-      "Bash(git push:*)",
       "Bash(rm:*)",
       "Bash(mv:*)"
     ]
