@@ -13,6 +13,29 @@ Cross-model review через Codex CLI - independent second opinion.
 - Conditional: only если codex-plugin-cc installed
 - Required в strict mode if Codex available
 
+## Observability contract
+
+Every review output (markdown file in `.sprints/active/reviews/codex-review-sprint-<n>.md`)
+MUST include YAML frontmatter:
+
+```yaml
+---
+produced_by: codex|deepseek|disabled
+provider_version: "<cli-version-or-model-id>"
+fallback_reason: "<empty if primary used; otherwise short reason>"
+duration_ms: <int>
+verdict: AGREE|DISAGREE|FOUND_NEW_ISSUES|UNAVAILABLE
+---
+```
+
+This enables `/sprint:metrics` and `/sprint:codex-status` to surface:
+- Which sprints got primary vs. fallback review.
+- Average duration by provider.
+- Failure modes (auth, geoblock, timeout).
+
+If neither primary nor fallback available, emit a stub review with
+`produced_by: disabled` and `verdict: UNAVAILABLE`. Do NOT silently skip.
+
 ## Pre-flight
 
 Check codex-plugin-cc:

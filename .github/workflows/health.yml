@@ -1,0 +1,23 @@
+name: health
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly Monday 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install jq
+        run: sudo apt-get install -y jq
+      - name: Snapshot
+        run: |
+          chmod +x scripts/health.sh
+          ./scripts/health.sh > health.json
+          jq . health.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: health-snapshot
+          path: health.json

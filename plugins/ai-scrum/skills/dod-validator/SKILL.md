@@ -7,6 +7,19 @@ description: "Validates Definition of Done before sprint can close. Checks manda
 
 Definition of Done гейт перед закрытием sprint - HARD BLOCK если что-то не сделано.
 
+## Verification artifact contract
+
+Before re-running any tests/app exercises, look for
+`docs/verification/<task_ref>/latest.json` produced by `solo-sdlc:verify`
+(schema `schemas/verification-report.schema.json`).
+- If absent OR `mtime < task.started_at` → DoD FAIL with
+  message "verification report missing — run /solo-sdlc:verify-app".
+- If `verdict != pass` → DoD FAIL with `verdict_reason`.
+- If `verdict == pass` → mark verification criterion satisfied; do NOT re-run tests.
+
+This avoids duplicate work between solo-sdlc:verify and ai-scrum:dod.
+
+
 ## Когда применять
 
 - При вызове `/sprint:complete`

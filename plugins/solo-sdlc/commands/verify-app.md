@@ -1,5 +1,6 @@
 ---
 description: Run full verification on current changes - tests, app run, acceptance criteria, observability, performance, visual.
+argument-hint: "[--scope=<path>] [--skip=tests|run|ac]"
 ---
 
 # /verify-app command

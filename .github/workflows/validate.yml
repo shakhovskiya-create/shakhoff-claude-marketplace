@@ -1,0 +1,38 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install jq + ajv
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq shellcheck
+          npm install -g ajv-cli
+
+      - name: Run validate-marketplace
+        run: |
+          chmod +x scripts/validate-marketplace.sh
+          ./scripts/validate-marketplace.sh
+
+      - name: Shellcheck hooks
+        run: |
+          set -e
+          fail=0
+          for f in plugins/*/hooks/*.sh; do
+            shellcheck -S warning "$f" || fail=1
+          done
+          exit "$fail"
+
+      - name: Health snapshot
+        run: |
+          chmod +x scripts/health.sh
+          ./scripts/health.sh > health.json
+          cat health.json

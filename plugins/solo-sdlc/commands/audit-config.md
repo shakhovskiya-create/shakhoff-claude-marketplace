@@ -1,5 +1,6 @@
 ---
 description: Audit the .claude/ setup for conflicts, stale instructions, drift from current Claude Code spec.
+argument-hint: "[--fix]"
 ---
 
 # /audit-config command

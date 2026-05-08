@@ -1,6 +1,6 @@
 {
   "name": "sdlc-audit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Deep one-shot SDLC audit covering architecture, domain logic, code quality, tests, security, documentation, and deployment. Produces actionable backlog with severity classification and ready-to-paste fix prompts. Multi-language support: Python, JavaScript/TypeScript, Go. Integrates with ai-scrum plugin for execution discipline (sprint planning, AC/DoR/DoD gates, internal SE review).",
   "author": {
     "name": "Anton Shakhovskiy",

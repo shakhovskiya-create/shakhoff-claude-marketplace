@@ -1,34 +1,40 @@
 {
-  "hooks": [
-    {
-      "name": "pre-tool-use-safety",
-      "type": "pre-tool-use",
-      "script": "pre-tool-use.sh",
-      "description": "Blocks dangerous bash commands (rm -rf /, DROP TABLE, force push) regardless of confirmation. Safety net for autonomous operation.",
-      "applies_to_tools": ["Bash"],
-      "exit_codes": {
-        "0": "allow"
-      },
-      "output_format": "JSON decision via stdout"
-    },
-    {
-      "name": "post-tool-use-format",
-      "type": "post-tool-use",
-      "script": "post-tool-use.sh",
-      "description": "Auto-formats files after Write/Edit based on extension (prettier, ruff, gofmt, rustfmt). Deterministic, no token cost.",
-      "applies_to_tools": ["Edit", "Write"],
-      "exit_codes": {
-        "0": "always succeeds"
+  "description": "solo-sdlc hooks: block destructive bash, optional auto-format on Write/Edit (opt-in via SOLO_SDLC_AUTOFORMAT=1), inject session context.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-tool-use.sh",
+            "timeout": 5
+          }
+        ]
       }
-    },
-    {
-      "name": "session-start-context",
-      "type": "session-start",
-      "script": "session-start.sh",
-      "description": "Injects context about features in progress (specs/PRDs/architecture state) at session start. Reminds Claude of phase discipline.",
-      "exit_codes": {
-        "0": "always succeeds (context injection via stdout JSON)"
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use.sh",
+            "timeout": 30
+          }
+        ]
       }
-    }
-  ]
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
 }

@@ -1,0 +1,93 @@
+# Changelog
+
+All notable changes to this marketplace are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versioning is per-plugin (see plugin.json).
+
+## [Unreleased]
+
+### Marketplace 0.4.0 — Functional expansion (round 2)
+
+#### Foundation
+- New `schemas/` directory with JSON Schemas for: marketplace manifest,
+  plugin manifest, plugin hooks, sprint task, plan, PRD, audit finding,
+  verification report.
+- New `docs/CONTRACTS.md` documenting cross-plugin artefact contracts.
+- New `scripts/validate-marketplace.sh` (self-audit: manifest schemas,
+  version sync, hooks shape, frontmatter completeness, hook bash syntax).
+- New `scripts/health.sh` (JSON health snapshot per plugin).
+- New `scripts/new-plugin.sh` (scaffolds new plugin directory + registers
+  in marketplace.json).
+- New `.github/workflows/validate.yml` (runs validator + shellcheck on PR/push).
+- New `.github/workflows/health.yml` (weekly cron snapshot).
+- New `plugins/_shared/` with canonical rubrics (TDD discipline,
+  code-review rubric, verification rubric).
+
+#### ai-scrum 0.1.2 → 0.2.0
+- New command `/sprint:doctor` + skill `sprint-doctor` — preflight diagnostic
+  (hooks, strictness, LSP, Codex/DeepSeek, tracker, test runner, sprint dirs).
+- New command `/sprint:edit-plan` + skill `sprint-edit-plan` — interactive
+  plan review (tighten AC, split oversized tasks, ensure DoR fields).
+- New command `/sprint:metrics` + skill `sprint-metrics` — cross-cycle
+  metrics from `.sprints/archive` (throughput, cycle time, gate friction,
+  estimate accuracy, plan stability) with provenance trace.
+- New commands `/sprint:from-ticket` and `/sprint:from-query` — bootstrap
+  sprint from tracker MCP (Jira/Linear/GitHub Issues).
+- New command `/sprint:loop` + skill `sprint-loop-controller` — sprint-aware
+  autonomous loop with safety knobs (max-tasks, max-duration).
+- New commands `/sprint:replay`, `/sprint:fork` + skill `sprint-replayer` —
+  walk archived cycles, what-if reruns.
+- New command `/sprint:codex-status` — diagnostic for external review pipeline.
+- `dod-validator` now consumes `verification-report.schema.json` artefacts
+  produced by solo-sdlc:verify (no duplicate test runs).
+- `codex-external-reviewer` emits frontmatter `produced_by` /
+  `fallback_reason` so metrics can surface primary vs. fallback usage.
+
+#### sdlc-audit 0.2.0 → 0.3.0
+- New command `/audit:sprint` — exports findings (by id, severity, or 'next')
+  as ai-scrum-ready plan; verification_checklist → AC, effort → size.
+- New command `/audit:trends` + skill `audit-trends` — aggregates snapshots
+  in `docs/audit/*` (health score, MTTR, lingering findings, phase
+  regressions, recurring rules).
+- New command `/audit:prioritize` — re-orders BACKLOG by business-weighted
+  impact (severity × file-criticality × delta × constraint).
+- New command `/audit:performance` + skill `performance-audit` + agent
+  `performance-auditor` — n+1 patterns, sync IO in async, allocation
+  hotspots, bundle bloat, latency budget breaches.
+- New command `/audit:ux-a11y` + skill `ux-a11y-audit` + agent
+  `ux-a11y-auditor` — WCAG 2.2 AA static + axe-core dynamic.
+
+#### solo-sdlc 1.0.0 → 1.1.0
+- New skill `cache-investigation` — persist one-shot investigations to
+  `docs/cache/<topic>/` with TTL + invalidation triggers; agents reuse
+  instead of re-investigating each session.
+- New skill `verification-contract` — emit machine-readable verification
+  reports (schema-validated) consumed by ai-scrum DoD.
+- `verify` skill updated to emit verification reports per the contract.
+
+#### Compat
+- All schemas at v1.0.0 (drop-in pre-release).
+- New optional fields are non-breaking. No producer changes required for
+  existing on-disk artefacts; consumers tolerate absence of new fields.
+
+
+### Fixed
+- `plugins/ai-scrum/hooks/hooks.json` and `plugins/solo-sdlc/hooks/hooks.json` rewritten to canonical Claude Code schema (`hooks.PreToolUse[].matcher`, `hooks.PreToolUse[].hooks[].type=command`). Previously dead — no hook fired.
+- `plugins/ai-scrum/hooks/*.sh` rewritten to read JSON via stdin (Claude Code hook contract); previously read positional args.
+- `plugins/ai-scrum/hooks/pre-tool-use-checkin.sh` portable timestamp parsing (GNU `date -d`, BSD `date -jf`, `python3` fallback).
+- `plugins/solo-sdlc/hooks/pre-tool-use.sh` switched to `grep -F` for fixed-string dangerous-pattern matching, separated regex patterns into a dedicated list, added more terminal/script patterns.
+- `plugins/solo-sdlc/hooks/post-tool-use.sh` is now opt-in (env `SOLO_SDLC_AUTOFORMAT=1` or `.solo-sdlc-autoformat` marker file); markdown excluded by default; formatter calls now use `--` separator.
+- `plugins/solo-sdlc/hooks/session-start.sh` JSON output now built via `jq -n --arg` (safe escaping of paths with quotes/backslashes).
+- Root `README.md` rewritten to list all three plugins with current versions.
+- `plugins/sdlc-audit/README.md` version bumped 0.1.0 → 0.2.0 (matches `plugin.json`).
+- `plugins/sdlc-audit/INSTALL.md` removed broken `../../docs/codex-rf-setup.md` link.
+- Marketplace plugin entries get `homepage`/`repository` URLs; version-strings stripped from `description` (rotted between releases).
+- Frontmatter: `argument-hint` added to `solo-sdlc/commands/{babysit,audit-config,verify-app}.md`.
+
+### Added
+- `.gitignore` at repo root (macOS, IDE, sprint runtime artifacts, audit output, secrets).
+- `plugins/ai-scrum/hooks/_lib.sh` — shared helpers (stdin reader, portable epoch, strictness reader).
+- `CHANGELOG.md` (this file).
+
+### Removed
+- Stale duplicate header lines in `README.md`.

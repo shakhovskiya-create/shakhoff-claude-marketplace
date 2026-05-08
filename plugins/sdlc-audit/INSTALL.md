@@ -103,7 +103,7 @@ go install github.com/zimmski/go-mutesting/cmd/go-mutesting@latest
 /plugin install codex@openai-codex
 ```
 
-Из РФ - могут быть ограничения по геоблокировке OpenAI API. См. [research отчёт](../../docs/codex-rf-setup.md) если нужен setup через прокси.
+Из РФ - могут быть ограничения по геоблокировке OpenAI API. Используй VPN/proxy либо fallback на DeepSeek через `OPENROUTER_API_KEY` (auto-detect codex-bridge agent).
 
 ## Конфигурация
 

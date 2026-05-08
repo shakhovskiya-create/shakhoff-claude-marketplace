@@ -1,5 +1,6 @@
 ---
 description: Watch open PRs, automatically respond to code review comments, keep branches rebased. Use with /loop for continuous PR maintenance.
+argument-hint: "[--repo=<owner/repo>] [--limit=<n>]"
 ---
 
 # /babysit command

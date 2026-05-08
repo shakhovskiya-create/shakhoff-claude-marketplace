@@ -15,6 +15,14 @@ This is Boris Cherny's principle: give the agent a way to verify the result and 
 
 ALWAYS at the end of any implementation step. Before declaring anything "done". Before "ready for review". After every TDD cycle for the integration test of the feature.
 
+## Output contract (machine-readable)
+
+Verify MUST emit a verification report compliant with
+`schemas/verification-report.schema.json` to
+`docs/verification/<task_ref>/<ts>.json` plus a `latest.json` symlink.
+See skill `verification-contract` for the producer/consumer contract.
+This artefact is consumed by `ai-scrum:dod-validator` so DoD doesn't re-run tests.
+
 ## Workflow
 
 ### Step 1: Run the full test suite

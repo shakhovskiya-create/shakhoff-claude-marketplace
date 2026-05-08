@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace/schemas/prd.schema.json",
+  "title": "Product Requirements Document (solo-sdlc:prd-writer)",
+  "type": "object",
+  "required": ["feature","problem","users","functional_requirements","non_functional_requirements","acceptance_criteria"],
+  "properties": {
+    "feature":  { "type": "string" },
+    "problem":  { "type": "string", "minLength": 30 },
+    "users":    { "type": "array", "items": { "type": "string" } },
+    "out_of_scope": { "type": "array", "items": { "type": "string" } },
+    "functional_requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id","statement"],
+        "properties": {
+          "id":        { "type": "string", "pattern": "^FR-\\d+$" },
+          "statement": { "type": "string", "minLength": 10 },
+          "priority":  { "enum": ["must","should","could","wont"] }
+        }
+      }
+    },
+    "non_functional_requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id","category","statement"],
+        "properties": {
+          "id":        { "type": "string", "pattern": "^NFR-\\d+$" },
+          "category":  { "enum": ["performance","security","reliability","observability","accessibility","usability","compliance","cost"] },
+          "statement": { "type": "string" },
+          "metric":    { "type": "string" }
+        }
+      }
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id","given","when","then"],
+        "properties": {
+          "id":    { "type": "string", "pattern": "^AC-\\d+$" },
+          "given": { "type": "string" },
+          "when":  { "type": "string" },
+          "then":  { "type": "string" }
+        }
+      }
+    }
+  }
+}
