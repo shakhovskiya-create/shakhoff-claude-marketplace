@@ -38,28 +38,40 @@ def _root() -> pathlib.Path:
     return pathlib.Path(".").resolve()
 
 
+# Только эти ключи берем из .env. НЕ грузим произвольные переменные (иначе
+# репо-контролируемый .env мог бы подсунуть HTTPS_PROXY/SSL_CERT_FILE и т.п.
+# и повлиять на наш httpx-запрос к OpenRouter).
+_DOTENV_KEYS = ("OPENROUTER_API_KEY", "REVIEW_POLICY", "REVIEW_MAX_TOKENS")
+
+
 def _load_dotenv(root: pathlib.Path) -> None:
-    """Подхватываем OPENROUTER_API_KEY и REVIEW_* из <repo>/.env, чтобы ключ не
-    надо было держать в ~/.zshrc даже при глобально установленном плагине.
-    Реальное окружение приоритетнее .env (existing env не перезаписываем).
-    Значения НЕ логируем. .env должен быть в .gitignore ревьюимого репо."""
+    """Подхватываем только whitelisted ключи из <repo>/.env, чтобы ключ не надо
+    было держать в ~/.zshrc даже при глобально установленном плагине.
+    Реальное непустое окружение приоритетнее .env (пустое значение считаем как
+    отсутствующее и перекрываем). Значения НЕ логируем. .env должен быть в
+    .gitignore ревьюимого репо."""
     p = root / ".env"
     if not p.exists():
         return
     try:
-        for line in p.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, _, v = line.partition("=")
-            k = k.strip()
-            if k.startswith("export "):
-                k = k[len("export "):].strip()
-            v = v.strip().strip('"').strip("'")
-            if k and k not in os.environ:
-                os.environ[k] = v
-    except OSError:
-        pass
+        text = p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return  # битый/бинарный .env не валит плагин
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        k = k.strip()
+        if k.startswith("export "):
+            k = k[len("export "):].strip()
+        if k not in _DOTENV_KEYS:
+            continue
+        if os.environ.get(k):  # реальное непустое значение из окружения побеждает
+            continue
+        v = v.strip().strip('"').strip("'")
+        if v:
+            os.environ[k] = v
 
 
 # .env корня репозитория грузим до чтения конфигурации ниже (ключ + REVIEW_*).
@@ -112,9 +124,9 @@ def load_contract(root: pathlib.Path) -> str:
 def _safe_read(root: pathlib.Path, rel: str) -> str:
     """Содержимое уходит в OpenRouter, поэтому жестко держим путь внутри
     PROJECT_ROOT: режем абсолютные пути и ../ (resolve снимает и симлинки наружу).
-    Бинарь/не-UTF8 не валит процесс, а помечается - run_panel не падает."""
-    if os.path.isabs(rel):
-        return "BLOCKED: absolute path outside PROJECT_ROOT"
+    Бинарь/не-UTF8 не валит процесс, а помечается - run_panel не падает.
+    Абсолютный путь допустим, если он внутри PROJECT_ROOT (его дают context-тулы);
+    relative_to ниже сам отбраковывает все, что вне корня."""
     root_r = root.resolve()
     try:
         cand = (root_r / rel).resolve()
