@@ -6,6 +6,17 @@ versioning is per-plugin (see plugin.json).
 
 ## [Unreleased]
 
+### review-panel 0.1.1 — Qwen live-API fix
+
+- Fix: `qwen/qwen3.7-max` returned HTTP 400
+  (`'messages' must contain the word 'json' ... to use 'response_format'`)
+  on every real review, which failed the whole panel under the unanimous
+  policy. The system prompt (BRIDGE) now carries an explicit JSON-only
+  instruction, satisfying Alibaba's requirement and acting as a clear
+  format directive for all four models. Verified live: all 4 models
+  respond with 0 transport errors; the gate discriminates correctly
+  (untested buggy diff -> FAIL, tested diff with green evidence -> PASS).
+
 ### Marketplace 0.5.0 — New plugin: review-panel
 
 #### Added
