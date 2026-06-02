@@ -7,7 +7,7 @@
   },
   "metadata": {
     "description": "Claude Code plugins for AI-driven software development: complete SDLC kit, sprint orchestration with discipline, deep audit, and more. Schemas at schemas/, validator at scripts/validate-marketplace.sh.",
-    "version": "0.5.0"
+    "version": "0.5.1"
   },
   "plugins": [
     {
@@ -56,7 +56,7 @@
       "name": "ai-scrum",
       "source": "./plugins/ai-scrum",
       "description": "Universal sprint orchestrator for AI agents. Applies Scrum-like discipline to any development task: context investigation, task decomposition with AC/DoR/DoD, hard execution gates, internal SE review, optional Codex external review, HTML reports with design system integration, LSP-based code analysis, issue tracker MCP integration. Adds /sprint:doctor preflight, /sprint:metrics, /sprint:from-ticket, /sprint:loop, /sprint:replay, /sprint:fork, /sprint:edit-plan and /sprint:codex-status. Works as a platform - any plugin can declare sprint_required and ai-scrum orchestrates execution.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "category": "discipline",
       "homepage": "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace/tree/main/plugins/ai-scrum",
       "repository": "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace",
@@ -80,7 +80,7 @@
       "name": "review-panel",
       "source": "./plugins/review-panel",
       "description": "Cross-model code review: four OpenRouter models (Gemini 3.5 Flash, GPT-5.5, GLM-5.1, Qwen3.7-Max) independently judge a diff against the repo's AGENTS.md contract in one call, aggregated to a single PASS/FAIL gate. The agent injects context (code path, test evidence, commit SHA); models never read files or run tests. Emits a machine-readable verification-report consumable by ai-scrum DoD. Complements ai-scrum Codex external review as a heavier multi-family panel.",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "category": "review",
       "homepage": "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace/tree/main/plugins/review-panel",
       "repository": "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace",

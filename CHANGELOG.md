@@ -6,6 +6,32 @@ versioning is per-plugin (see plugin.json).
 
 ## [Unreleased]
 
+### Marketplace 0.5.1 — CI green + review-panel hardening
+
+#### CI
+- Fix red `validate` workflow: `shellcheck` flagged SC2254 in
+  `ai-scrum/hooks/pre-tool-use-test-first.sh` (intentional unquoted glob in a
+  `case`). Added a scoped `# shellcheck disable=SC2254` directive above the
+  `case`. ai-scrum 0.2.0 -> 0.2.1.
+
+#### review-panel 0.1.2 — bot-review findings + .env support
+- **`.env` support**: the plugin now reads `OPENROUTER_API_KEY` (and optional
+  `REVIEW_POLICY` / `REVIEW_MAX_TOKENS`) from a `.env` in the reviewed repo
+  root, so the key need not live in `~/.zshrc` even when the plugin is
+  installed globally. Real environment takes precedence; values are never
+  logged. (`.env` must be gitignored.)
+- **Security (path traversal)**: `read_files` now rejects absolute paths and
+  any path escaping `PROJECT_ROOT` (resolved, so symlink escapes too),
+  returning a `BLOCKED:` placeholder. File contents are sent to OpenRouter, so
+  this prevents host-file exfiltration via a crafted `code_paths`.
+- **Robustness (binary files)**: non-UTF8/binary paths no longer crash the
+  run (`UnicodeDecodeError`); they are marked `BINARY/NON-UTF8 (skipped)`.
+- **pre-push gate**: now reads *all* ref-update lines from stdin and reviews
+  the union of every pushed ref (previously only the first line, so multi-ref
+  pushes could bypass the gate).
+- **Qwen prompt**: BRIDGE now contains the literal lowercase token `json` and
+  lists the required keys instead of set-like `{...}` notation.
+
 ### review-panel 0.1.1 — Qwen live-API fix
 
 - Fix: `qwen/qwen3.7-max` returned HTTP 400

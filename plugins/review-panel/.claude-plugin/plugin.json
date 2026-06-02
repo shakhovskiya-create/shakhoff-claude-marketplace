@@ -1,6 +1,6 @@
 {
   "name": "review-panel",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Cross-model code review for Claude Code: four OpenRouter models (Gemini 3.5 Flash, GPT-5.5, GLM-5.1, Qwen3.7-Max) independently judge a diff against the repo's AGENTS.md contract in one call, then aggregate to a single PASS/FAIL gate. The agent gathers context (code path, test evidence, commit SHA) and injects it - models never read files or run tests themselves. Emits a machine-readable verification-report consumable by ai-scrum DoD. Complements ai-scrum's Codex external review as a heavier multi-family panel.",
   "author": {
     "name": "Anton Shakhovskiy",

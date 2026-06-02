@@ -22,6 +22,49 @@ import httpx
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 REFERER = "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace"
 
+def _root() -> pathlib.Path:
+    env = os.environ.get("PROJECT_ROOT")
+    if env:
+        return pathlib.Path(env).resolve()
+    try:
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        if top:
+            return pathlib.Path(top).resolve()
+    except Exception:
+        pass
+    return pathlib.Path(".").resolve()
+
+
+def _load_dotenv(root: pathlib.Path) -> None:
+    """Подхватываем OPENROUTER_API_KEY и REVIEW_* из <repo>/.env, чтобы ключ не
+    надо было держать в ~/.zshrc даже при глобально установленном плагине.
+    Реальное окружение приоритетнее .env (existing env не перезаписываем).
+    Значения НЕ логируем. .env должен быть в .gitignore ревьюимого репо."""
+    p = root / ".env"
+    if not p.exists():
+        return
+    try:
+        for line in p.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, _, v = line.partition("=")
+            k = k.strip()
+            if k.startswith("export "):
+                k = k[len("export "):].strip()
+            v = v.strip().strip('"').strip("'")
+            if k and k not in os.environ:
+                os.environ[k] = v
+    except OSError:
+        pass
+
+
+# .env корня репозитория грузим до чтения конфигурации ниже (ключ + REVIEW_*).
+_load_dotenv(_root())
+
 # --- Модели панели ---------------------------------------------------------
 # Слаги проверены по live API OpenRouter. effort: xhigh|high|medium|low|minimal|none.
 # ВАЖНО: OpenRouter резервирует бюджет reasoning как процент от max_tokens
@@ -49,22 +92,6 @@ PROJECT_DOCS = ["CLAUDE.md", "WORKPLAN.md", "HANDOFF.md"]
 POLICY = os.environ.get("REVIEW_POLICY", "unanimous")
 
 
-def _root() -> pathlib.Path:
-    env = os.environ.get("PROJECT_ROOT")
-    if env:
-        return pathlib.Path(env).resolve()
-    try:
-        top = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True,
-        ).stdout.strip()
-        if top:
-            return pathlib.Path(top).resolve()
-    except Exception:
-        pass
-    return pathlib.Path(".").resolve()
-
-
 def load_contract(root: pathlib.Path) -> str:
     """AGENTS.md как контракт ревьюера. Режем блоки, зовущие недоступные внешней
     модели тулы (GitNexus) и локальную инфру (Cursor Cloud).
@@ -82,12 +109,32 @@ def load_contract(root: pathlib.Path) -> str:
     return txt.strip()
 
 
+def _safe_read(root: pathlib.Path, rel: str) -> str:
+    """Содержимое уходит в OpenRouter, поэтому жестко держим путь внутри
+    PROJECT_ROOT: режем абсолютные пути и ../ (resolve снимает и симлинки наружу).
+    Бинарь/не-UTF8 не валит процесс, а помечается - run_panel не падает."""
+    if os.path.isabs(rel):
+        return "BLOCKED: absolute path outside PROJECT_ROOT"
+    root_r = root.resolve()
+    try:
+        cand = (root_r / rel).resolve()
+        cand.relative_to(root_r)
+    except (ValueError, OSError):
+        return "BLOCKED: outside PROJECT_ROOT"
+    if not cand.exists():
+        return "MISSING"
+    try:
+        return cand.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return "BINARY/NON-UTF8 (skipped)"
+    except OSError as e:
+        return f"UNREADABLE: {type(e).__name__}"
+
+
 def read_files(root: pathlib.Path, names: list[str]) -> str:
     out = []
     for rel in names:
-        p = root / rel
-        body = p.read_text(encoding="utf-8") if p.exists() else "MISSING"
-        out.append(f"=== {rel} ===\n{body}")
+        out.append(f"=== {rel} ===\n{_safe_read(root, rel)}")
     return "\n\n".join(out) if out else "(none provided)"
 
 
@@ -97,10 +144,11 @@ BRIDGE = (
     "Judge strictly on it. If mandatory context required by AGENTS.md is absent, that is an "
     "evidence gap and you must return FAIL. Put your full review (AGENTS.md output format) into "
     "the review_md field. "
-    # Слово 'json' обязательно в промте: Qwen/Alibaba требует его при response_format,
-    # иначе 400 InvalidParameter. Заодно это явная инструкция формата для всех моделей.
-    "Respond ONLY with a single JSON object matching the schema: "
-    "{verdict, blocking_count, high_count, review_md}."
+    # Литеральное слово 'json' (нижний регистр) обязательно в промте: Qwen/Alibaba
+    # требует его при response_format, иначе 400 InvalidParameter. Заодно явная
+    # инструкция формата для всех моделей.
+    "Output must be valid json: respond ONLY with a single json object containing "
+    "exactly the keys verdict, blocking_count, high_count and review_md."
 )
 
 RESPONSE_FORMAT = {
@@ -266,6 +314,7 @@ async def run_panel(diff: str, code_paths: list[str] | None = None, evidence: st
                     report_path: pathlib.Path | None = None) -> dict:
     root = root or _root()
     code_paths = code_paths or []
+    _load_dotenv(root)  # подхватить ключ из <repo>/.env, если root отличается от import-time
 
     # Префлайт: без ключа и без контракта не тратим деньги на 4 вызова, отдаем clean FAIL.
     api_key = os.environ.get("OPENROUTER_API_KEY")

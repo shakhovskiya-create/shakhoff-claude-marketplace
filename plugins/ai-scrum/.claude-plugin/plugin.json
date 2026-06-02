@@ -1,6 +1,6 @@
 {
   "name": "ai-scrum",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Universal sprint orchestrator for AI agents in Claude Code. Applies Scrum-like discipline to any development task: context investigation, task decomposition with AC/DoR/DoD, hard execution gates, internal SE review, optional Codex external review, HTML reports with design system integration, LSP-based code analysis, issue tracker MCP integration. Works as a platform - any plugin can declare sprint_required and ai-scrum orchestrates execution. Delegates to solo-sdlc skills when available (tdd, code-review, verify, prd-writer, adr-writer, wiki-workflow).",
   "author": {
     "name": "Anton Shakhovskiy",
