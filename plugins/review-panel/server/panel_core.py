@@ -38,28 +38,40 @@ def _root() -> pathlib.Path:
     return pathlib.Path(".").resolve()
 
 
+# Только эти ключи берем из .env. НЕ грузим произвольные переменные (иначе
+# репо-контролируемый .env мог бы подсунуть HTTPS_PROXY/SSL_CERT_FILE и т.п.
+# и повлиять на наш httpx-запрос к OpenRouter).
+_DOTENV_KEYS = ("OPENROUTER_API_KEY", "REVIEW_POLICY", "REVIEW_MAX_TOKENS")
+
+
 def _load_dotenv(root: pathlib.Path) -> None:
-    """Подхватываем OPENROUTER_API_KEY и REVIEW_* из <repo>/.env, чтобы ключ не
-    надо было держать в ~/.zshrc даже при глобально установленном плагине.
-    Реальное окружение приоритетнее .env (existing env не перезаписываем).
-    Значения НЕ логируем. .env должен быть в .gitignore ревьюимого репо."""
+    """Подхватываем только whitelisted ключи из <repo>/.env, чтобы ключ не надо
+    было держать в ~/.zshrc даже при глобально установленном плагине.
+    Реальное непустое окружение приоритетнее .env (пустое значение считаем как
+    отсутствующее и перекрываем). Значения НЕ логируем. .env должен быть в
+    .gitignore ревьюимого репо."""
     p = root / ".env"
     if not p.exists():
         return
     try:
-        for line in p.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, _, v = line.partition("=")
-            k = k.strip()
-            if k.startswith("export "):
-                k = k[len("export "):].strip()
-            v = v.strip().strip('"').strip("'")
-            if k and k not in os.environ:
-                os.environ[k] = v
-    except OSError:
-        pass
+        text = p.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return  # битый/бинарный .env не валит плагин
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        k = k.strip()
+        if k.startswith("export "):
+            k = k[len("export "):].strip()
+        if k not in _DOTENV_KEYS:
+            continue
+        if os.environ.get(k):  # реальное непустое значение из окружения побеждает
+            continue
+        v = v.strip().strip('"').strip("'")
+        if v:
+            os.environ[k] = v
 
 
 # .env корня репозитория грузим до чтения конфигурации ниже (ключ + REVIEW_*).
@@ -80,16 +92,28 @@ MODELS: list[dict[str, Any]] = [
 ]
 
 SEED = 7
-# Бюджет reasoning при high = 0.8 * MAX_TOKENS, остальное под ответ. 32000 -> ~6400
-# токенов на JSON review_md, чего хватает на полный отзыв. Переопределяется env.
-MAX_TOKENS = int(os.environ.get("REVIEW_MAX_TOKENS", "32000"))
 HTTP_TIMEOUT = 240
-
 PROJECT_DOCS = ["CLAUDE.md", "WORKPLAN.md", "HANDOFF.md"]
 
+# Бюджет reasoning при high = 0.8 * max_tokens, остальное под ответ. 32000 -> ~6400
+# токенов на JSON review_md, чего хватает на полный отзыв.
+DEFAULT_MAX_TOKENS = 32000
 # unanimous: PASS только если ВСЕ неснятые модели PASS (по умолчанию).
 # majority: PASS если PASS у большинства неснятых. WAIVE считается нейтральным.
-POLICY = os.environ.get("REVIEW_POLICY", "unanimous")
+DEFAULT_POLICY = "unanimous"
+
+
+def _max_tokens() -> int:
+    """Читаем REVIEW_MAX_TOKENS в момент вызова (а не на импорте): .env репозитория
+    грузится в run_panel и должен влиять, даже если MCP-сервер стартовал вне репо."""
+    try:
+        return int(os.environ.get("REVIEW_MAX_TOKENS") or DEFAULT_MAX_TOKENS)
+    except ValueError:
+        return DEFAULT_MAX_TOKENS
+
+
+def _policy() -> str:
+    return os.environ.get("REVIEW_POLICY") or DEFAULT_POLICY
 
 
 def load_contract(root: pathlib.Path) -> str:
@@ -111,10 +135,11 @@ def load_contract(root: pathlib.Path) -> str:
 
 def _safe_read(root: pathlib.Path, rel: str) -> str:
     """Содержимое уходит в OpenRouter, поэтому жестко держим путь внутри
-    PROJECT_ROOT: режем абсолютные пути и ../ (resolve снимает и симлинки наружу).
-    Бинарь/не-UTF8 не валит процесс, а помечается - run_panel не падает."""
-    if os.path.isabs(rel):
-        return "BLOCKED: absolute path outside PROJECT_ROOT"
+    PROJECT_ROOT: режем ../ и любые пути, уводящие за корень (resolve снимает и
+    симлинки наружу).
+    Бинарь/не-UTF8 не валит процесс, а помечается - run_panel не падает.
+    Абсолютный путь допустим, если он внутри PROJECT_ROOT (его дают context-тулы);
+    relative_to ниже сам отбраковывает все, что вне корня."""
     root_r = root.resolve()
     try:
         cand = (root_r / rel).resolve()
@@ -172,10 +197,10 @@ RESPONSE_FORMAT = {
 
 
 async def _ask(client: httpx.AsyncClient, model: dict[str, Any], api_key: str,
-               system: str, user: str) -> dict:
+               system: str, user: str, max_tokens: int) -> dict:
     body = {
         "model": model["id"],
-        "max_tokens": MAX_TOKENS,
+        "max_tokens": max_tokens,
         "seed": SEED,  # снижает разброс финального sampling; для reasoning-моделей
                        # НЕ гарантирует полный детерминизм (цепочка рассуждений стохастична).
         "reasoning": {"effort": model["effort"], "exclude": True},
@@ -224,14 +249,14 @@ async def _ask(client: httpx.AsyncClient, model: dict[str, Any], api_key: str,
         }
 
 
-def _aggregate(results: list[dict]) -> str:
+def _aggregate(results: list[dict], policy: str) -> str:
     """WAIVE нейтрален (ревьюер снял блокер по правилам контракта) и не учитывается.
     unanimous: PASS если все неснятые - PASS. majority: PASS если PASS у большинства."""
     active = [r for r in results if r["verdict"] != "WAIVE"]
     if not active:
         return "PASS"
     passes = [r for r in active if r["verdict"] == "PASS"]
-    if POLICY == "majority":
+    if policy == "majority":
         return "PASS" if len(passes) > len(active) / 2 else "FAIL"
     return "PASS" if len(passes) == len(active) else "FAIL"
 
@@ -264,7 +289,7 @@ def build_report(result: dict, task_ref: str = "unspecified") -> dict:
     }
 
 
-def _gate_fail(reason: str, task_ref: str) -> dict:
+def _gate_fail(reason: str, task_ref: str, policy: str) -> dict:
     """FAIL без вызова моделей (нет ключа / нет AGENTS.md). Отдельный валидный
     verification-report с одним check, чтобы не нарушать minItems схемы."""
     report = {
@@ -282,7 +307,7 @@ def _gate_fail(reason: str, task_ref: str) -> dict:
         "produced_by": "review-panel",
     }
     return {
-        "verdict": "FAIL", "policy": POLICY, "passed": [], "waived": [],
+        "verdict": "FAIL", "policy": policy, "passed": [], "waived": [],
         "not_passed": ["preflight"], "reviews": [], "report": report,
     }
 
@@ -314,16 +339,19 @@ async def run_panel(diff: str, code_paths: list[str] | None = None, evidence: st
                     report_path: pathlib.Path | None = None) -> dict:
     root = root or _root()
     code_paths = code_paths or []
-    _load_dotenv(root)  # подхватить ключ из <repo>/.env, если root отличается от import-time
+    _load_dotenv(root)  # подхватить ключ/настройки из <repo>/.env (даже если MCP стартовал вне репо)
+    # policy/max_tokens читаем ЗДЕСЬ, после .env, а не на импорте - иначе .env-оверрайды не применятся.
+    policy = _policy()
+    max_tokens = _max_tokens()
 
     # Префлайт: без ключа и без контракта не тратим деньги на 4 вызова, отдаем clean FAIL.
     api_key = os.environ.get("OPENROUTER_API_KEY")
     if not api_key:
-        return _persist(_gate_fail("OPENROUTER_API_KEY not set", task_ref), root, report_path)
+        return _persist(_gate_fail("OPENROUTER_API_KEY not set", task_ref, policy), root, report_path)
     try:
         contract = load_contract(root)
     except FileNotFoundError as e:
-        return _persist(_gate_fail(str(e), task_ref), root, report_path)
+        return _persist(_gate_fail(str(e), task_ref, policy), root, report_path)
 
     system = contract + "\n\n" + BRIDGE
     user = (
@@ -333,11 +361,13 @@ async def run_panel(diff: str, code_paths: list[str] | None = None, evidence: st
         "=== DIFF ===\n" + diff
     )
     async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
-        results = await asyncio.gather(*[_ask(client, m, api_key, system, user) for m in MODELS])
+        results = await asyncio.gather(
+            *[_ask(client, m, api_key, system, user, max_tokens) for m in MODELS]
+        )
 
     result = {
-        "verdict": _aggregate(results),
-        "policy": POLICY,
+        "verdict": _aggregate(results, policy),
+        "policy": policy,
         "passed": [r["model"] for r in results if r["verdict"] == "PASS"],
         "waived": [r["model"] for r in results if r["verdict"] == "WAIVE"],
         "not_passed": [r["model"] for r in results if r["verdict"] == "FAIL"],

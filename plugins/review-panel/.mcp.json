@@ -2,11 +2,7 @@
   "mcpServers": {
     "review-panel": {
       "command": "uv",
-      "args": ["run", "${CLAUDE_PLUGIN_ROOT}/server/review_panel.py"],
-      "env": {
-        "OPENROUTER_API_KEY": "${OPENROUTER_API_KEY}",
-        "REVIEW_POLICY": "unanimous"
-      }
+      "args": ["run", "${CLAUDE_PLUGIN_ROOT}/server/review_panel.py"]
     }
   }
 }

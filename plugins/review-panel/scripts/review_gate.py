@@ -28,18 +28,28 @@ sys.path.insert(0, str(SERVER))
 import panel_core
 
 FAIL_EXIT = 1  # git: любой не-ноль рубит push. Для хука Claude Code (PreToolUse/Stop) поставь 2.
-ZERO = "0" * 40
 
 
 def sh(args: list[str]) -> str:
     return subprocess.run(args, capture_output=True, text=True).stdout
 
 
+def _is_zero(sha: str) -> bool:
+    """All-zero OID (удаление/новый реф). Длина зависит от хеша репо
+    (40 для SHA-1, 64 для SHA-256), поэтому проверяем состав, не длину."""
+    return bool(sha) and set(sha) == {"0"}
+
+
+def _names(g: list[str], base: str, local_sha: str) -> list[str]:
+    # splitlines, не split: имена файлов могут содержать пробелы/табы.
+    return [n for n in sh(g + ["diff", base, local_sha, "--name-only"]).splitlines() if n]
+
+
 def _ref_range(g: list[str], local_sha: str, remote_sha: str) -> tuple[str, list[str]]:
     """diff одного пушируемого рефа. ('', []) если ревьюить нечего."""
-    if local_sha == ZERO:  # удаление ветки/тега
+    if _is_zero(local_sha):  # удаление ветки/тега
         return "", []
-    if remote_sha == ZERO:  # новый реф: merge-base с origin/main, иначе вся ветка
+    if _is_zero(remote_sha):  # новый реф: merge-base с origin/main, иначе вся ветка
         base = sh(g + ["merge-base", local_sha, "origin/main"]).strip()
         if not base:
             # пустое дерево репозитория -> diff всей ветки (поддерживает sha1/sha256)
@@ -49,8 +59,7 @@ def _ref_range(g: list[str], local_sha: str, remote_sha: str) -> tuple[str, list
     diff = sh(g + ["diff", base, local_sha])
     if not diff.strip():
         return "", []
-    names = sh(g + ["diff", base, local_sha, "--name-only"]).split()
-    return diff, names
+    return diff, _names(g, base, local_sha)
 
 
 def _push_range(g: list[str]) -> tuple[str, str, list[str]]:

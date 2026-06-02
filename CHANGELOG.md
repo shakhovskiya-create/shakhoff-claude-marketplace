@@ -6,6 +6,31 @@ versioning is per-plugin (see plugin.json).
 
 ## [Unreleased]
 
+### review-panel 0.1.3 — second-round bot findings (.env hardening)
+
+The 0.1.2 `.env` change drew a second review pass; all addressed:
+- **`.env` override now actually works through MCP.** Removed the `env`
+  block from `.mcp.json` (it injected `REVIEW_POLICY=unanimous` and an
+  often-empty `OPENROUTER_API_KEY`, which shadowed the repo `.env`). The MCP
+  server inherits Claude Code's environment, so a shell-exported key still
+  works; the documented `.env` override is no longer silently ignored.
+- **`.env` whitelist (security).** Only `OPENROUTER_API_KEY`,
+  `REVIEW_POLICY`, `REVIEW_MAX_TOKENS` are read from `.env`; a repo-controlled
+  `.env` can no longer inject `HTTPS_PROXY`/`SSL_CERT_FILE`/etc. into the
+  OpenRouter request. Empty existing env values are treated as unset (so the
+  override applies); non-empty shell env still wins.
+- **`.env` decode crash.** Non-UTF8/binary `.env` is ignored instead of
+  raising `UnicodeDecodeError` at import.
+- **Absolute paths inside PROJECT_ROOT** are no longer wrongly blocked by
+  `read_files` (context tools may pass them); only paths escaping the root
+  are blocked.
+- **pre-push gate**: zero-OID detection is length-independent (works on
+  SHA-256 repos, not just 40-char SHA-1); `--name-only` parsed with
+  `splitlines()` so filenames with spaces survive.
+- **`REVIEW_POLICY` / `REVIEW_MAX_TOKENS` resolved at call time** (not frozen
+  at import), so a repo `.env` applies even when the MCP server was started
+  outside the target repo. Invalid `REVIEW_MAX_TOKENS` falls back to 32000.
+
 ### Marketplace 0.5.1 — CI green + review-panel hardening
 
 #### CI
