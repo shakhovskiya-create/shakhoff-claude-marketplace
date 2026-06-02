@@ -6,6 +6,25 @@ versioning is per-plugin (see plugin.json).
 
 ## [Unreleased]
 
+### review-panel 0.1.4 — fix intermittent HTTP 400 (provider routing)
+
+Root cause of the flaky `400` (previously misattributed to the Qwen `json`
+requirement): models on OpenRouter are served by many providers, and a subset
+of `glm-5.1` / `qwen3.7-max` providers do **not** support `structured_outputs`
+(`response_format` json_schema strict). OpenRouter's load balancer sometimes
+routed a panel request to such a provider, returning `400 InvalidParameter` -
+an intermittent failure unrelated to the prompt or the AGENTS.md spec.
+
+- **Fix**: added `"provider": {"require_parameters": true}` to every request
+  body. OpenRouter then routes only to providers that support all requested
+  parameters (incl. `response_format`), while still load-balancing across all
+  *capable* providers - no single-provider pin, so failover is preserved.
+  Verified live: 5/5 HTTP 200 at `max_tokens=32000` (vs intermittent 400
+  without the flag).
+- The literal `json` token in the system prompt is retained: it satisfies
+  Alibaba/Qwen's separate requirement (a message must contain `json` when
+  `response_format` is set). The two fixes are independent and complementary.
+
 ### review-panel 0.1.3 — second-round bot findings (.env hardening)
 
 The 0.1.2 `.env` change drew a second review pass; all addressed:
