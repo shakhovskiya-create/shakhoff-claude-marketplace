@@ -205,6 +205,13 @@ async def _ask(client: httpx.AsyncClient, model: dict[str, Any], api_key: str,
                        # НЕ гарантирует полный детерминизм (цепочка рассуждений стохастична).
         "reasoning": {"effort": model["effort"], "exclude": True},
         "response_format": RESPONSE_FORMAT,
+        # У моделей (особенно glm-5.1, qwen) много провайдеров на OpenRouter, и часть
+        # НЕ умеет structured_outputs (json_schema strict). Без этого балансировщик
+        # иногда уводит запрос на такого провайдера -> плавающий HTTP 400. require_parameters
+        # оставляет только провайдеров, поддерживающих ВСЕ параметры запроса (в т.ч.
+        # response_format), сохраняя при этом запас живучести. НЕ пиним одного провайдера:
+        # это убило бы фейловер. См. openrouter.ai/docs/features/provider-routing.
+        "provider": {"require_parameters": True},
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
