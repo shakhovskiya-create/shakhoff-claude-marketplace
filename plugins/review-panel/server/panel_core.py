@@ -96,7 +96,11 @@ BRIDGE = (
     "You CANNOT run commands or open files yourself. All available context is provided below. "
     "Judge strictly on it. If mandatory context required by AGENTS.md is absent, that is an "
     "evidence gap and you must return FAIL. Put your full review (AGENTS.md output format) into "
-    "the review_md field."
+    "the review_md field. "
+    # Слово 'json' обязательно в промте: Qwen/Alibaba требует его при response_format,
+    # иначе 400 InvalidParameter. Заодно это явная инструкция формата для всех моделей.
+    "Respond ONLY with a single JSON object matching the schema: "
+    "{verdict, blocking_count, high_count, review_md}."
 )
 
 RESPONSE_FORMAT = {
