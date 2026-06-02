@@ -34,6 +34,8 @@ PHASE="$(jq -r '.phase // empty' "$STATE_FILE" 2>/dev/null || echo "")"
 
 matches_glob() {
     local path="$1" pattern="$2"
+    # $pattern is an intentional glob (e.g. "*/migrations/*"); must stay unquoted.
+    # shellcheck disable=SC2254
     case "$path" in
         $pattern) return 0 ;;
         *) return 1 ;;

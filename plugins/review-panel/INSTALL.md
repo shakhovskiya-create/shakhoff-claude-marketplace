@@ -16,7 +16,8 @@
 
 ## Предпосылки
 - `uv` (или `pip install -r requirements.txt` + правка `.mcp.json` на `python3`)
-- `export OPENROUTER_API_KEY=sk-or-...` в `~/.zshrc` / `~/.bashrc`
+- `OPENROUTER_API_KEY`: либо `export OPENROUTER_API_KEY=sk-or-...` в `~/.zshrc` / `~/.bashrc`,
+  либо строкой `OPENROUTER_API_KEY=sk-or-...` в `.env` корня ревьюимого репо (добавь `.env` в `.gitignore`).
 - В ревьюимом репо лежит `AGENTS.md`
 
 ## Проверка

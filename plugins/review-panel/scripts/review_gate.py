@@ -35,24 +35,11 @@ def sh(args: list[str]) -> str:
     return subprocess.run(args, capture_output=True, text=True).stdout
 
 
-def _push_range(g: list[str]) -> tuple[str, str, list[str]]:
-    """pre-push передает по stdin строки '<local_ref> <local_sha> <remote_ref> <remote_sha>'.
-    Возвращаем (mode, diff, code_paths):
-      'range'  - есть пушируемый диапазон (remote_sha..local_sha, весь набор коммитов);
-      'manual' - нет stdin (ручной запуск) -> нужен fallback на staged/HEAD;
-      'skip'   - удаление ветки или пустой диапазон -> выходим 0, ревьюить нечего."""
-    if sys.stdin.isatty():
-        return "manual", "", []
-    line = sys.stdin.readline().strip()
-    if not line:
-        return "manual", "", []
-    parts = line.split()
-    if len(parts) < 4:
-        return "manual", "", []
-    local_sha, remote_sha = parts[1], parts[3]
-    if local_sha == ZERO:  # удаление ветки - ревьюить нечего
-        return "skip", "", []
-    if remote_sha == ZERO:  # новая ветка: merge-base с origin/main, иначе вся ветка
+def _ref_range(g: list[str], local_sha: str, remote_sha: str) -> tuple[str, list[str]]:
+    """diff одного пушируемого рефа. ('', []) если ревьюить нечего."""
+    if local_sha == ZERO:  # удаление ветки/тега
+        return "", []
+    if remote_sha == ZERO:  # новый реф: merge-base с origin/main, иначе вся ветка
         base = sh(g + ["merge-base", local_sha, "origin/main"]).strip()
         if not base:
             # пустое дерево репозитория -> diff всей ветки (поддерживает sha1/sha256)
@@ -61,9 +48,38 @@ def _push_range(g: list[str]) -> tuple[str, str, list[str]]:
         base = remote_sha
     diff = sh(g + ["diff", base, local_sha])
     if not diff.strip():
-        return "skip", "", []
+        return "", []
     names = sh(g + ["diff", base, local_sha, "--name-only"]).split()
-    return "range", diff, names
+    return diff, names
+
+
+def _push_range(g: list[str]) -> tuple[str, str, list[str]]:
+    """pre-push шлет по stdin ПО СТРОКЕ НА КАЖДЫЙ пушируемый реф:
+    '<local_ref> <local_sha> <remote_ref> <remote_sha>'. Ревьюим ВСЕ рефы
+    (иначе мульти-пуш обходит гейт), склеивая их диффы. Возвращаем (mode, diff, code_paths):
+      'range'  - есть что ревьюить (объединение диапазонов всех рефов);
+      'manual' - нет stdin (ручной запуск) -> fallback на staged/HEAD;
+      'skip'   - все рефы пусты/удаления -> выходим 0."""
+    if sys.stdin.isatty():
+        return "manual", "", []
+    lines = [ln.strip() for ln in sys.stdin.read().splitlines() if ln.strip()]
+    if not lines:
+        return "manual", "", []
+    diffs: list[str] = []
+    paths: list[str] = []
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        d, names = _ref_range(g, parts[1], parts[3])
+        if d:
+            diffs.append(d)
+            paths.extend(names)
+    if not diffs:
+        return "skip", "", []
+    seen: set[str] = set()
+    uniq = [p for p in paths if not (p in seen or seen.add(p))]
+    return "range", "\n".join(diffs), uniq
 
 
 def main() -> int:

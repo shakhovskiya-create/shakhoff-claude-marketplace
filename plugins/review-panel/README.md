@@ -51,7 +51,11 @@ review_panel(
 ## Зависимости
 - `uv` (рекомендуется: deps берутся из инлайн-блока в `server/review_panel.py`).
   Без uv: `pip install -r requirements.txt` и в `.mcp.json` поменяй `command` на `python3`.
-- `OPENROUTER_API_KEY` в окружении: `export OPENROUTER_API_KEY=sk-or-...`
+- `OPENROUTER_API_KEY`. Два способа, даже если плагин стоит глобально:
+  - окружение: `export OPENROUTER_API_KEY=sk-or-...`
+  - файл `.env` в корне ревьюимого репо: `OPENROUTER_API_KEY=sk-or-...` (плюс при желании
+    `REVIEW_POLICY`, `REVIEW_MAX_TOKENS`). Реальное окружение приоритетнее `.env`.
+    ВАЖНО: добавь `.env` в `.gitignore`, иначе ключ уедет в репозиторий.
 - В ревьюимом репо нужен `AGENTS.md` (и желательно `CLAUDE.md`, `WORKPLAN.md`, `HANDOFF.md`).
 
 Установка плагина - см. INSTALL.md. Настройки: env `REVIEW_POLICY` = `unanimous` (по умолчанию)
