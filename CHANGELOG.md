@@ -6,6 +6,36 @@ versioning is per-plugin (see plugin.json).
 
 ## [Unreleased]
 
+### Marketplace 0.5.0 — New plugin: review-panel
+
+#### Added
+- New plugin `review-panel` (0.1.0): cross-model code-review gate. Four
+  OpenRouter models (gemini-3.5-flash, gpt-5.5, glm-5.1, qwen3.7-max)
+  independently judge a diff against the repo's `AGENTS.md` contract in one
+  call, aggregated to a single PASS/FAIL. Models never read files or run
+  tests; the agent injects code path + test evidence + commit SHA. Emits a
+  `verification-report` (marketplace schema) consumable by `ai-scrum` DoD.
+  Ships an MCP server (`review_panel` tool), a `/review-panel:review`
+  command, and an optional git pre-push gate (`scripts/review_gate.py`).
+- First MCP-bearing plugin in the marketplace (`.mcp.json` with
+  `${CLAUDE_PLUGIN_ROOT}`).
+
+#### Review fixes applied before merge (Claude audit + Codex)
+- Preflight: missing `OPENROUTER_API_KEY` or `AGENTS.md` now returns a clean
+  FAIL with a schema-valid report and zero API spend, instead of a raw
+  stack trace / 4 paid calls.
+- `effort` set to `high` for all models and `MAX_TOKENS` raised to 32000
+  (env `REVIEW_MAX_TOKENS`): at `xhigh` the reasoning budget (95% of
+  max_tokens) starved the JSON answer, truncating `review_md` into invalid
+  JSON and making gpt-5.5 fail every run under the unanimous policy.
+- `WAIVE` verdict is now neutral in aggregation (a waived blocker no longer
+  fails the panel); maps to `not_applicable` in the report.
+- Atomic report write (temp file + rename); HTTP 429/402 surfaced as
+  RATE_LIMITED / INSUFFICIENT_CREDITS; `HTTP-Referer` header added; git
+  pre-push gate now reviews the full pushed range (reads hook stdin), not
+  just the last commit; misc robustness (mutable default, path guard,
+  truncation marker, corrected seed/determinism note).
+
 ### Marketplace 0.4.0 — Functional expansion (round 2)
 
 #### Foundation

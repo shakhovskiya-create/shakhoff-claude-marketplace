@@ -1,0 +1,294 @@
+"""Ядро ревью-панели. Чистая логика, без MCP и без Claude Code.
+
+run_panel -> опрос N моделей через OpenRouter параллельно -> агрегат + verification-report.
+И MCP-сервер (review_panel.py), и git-хук (scripts/review_gate.py) импортируют это ядро.
+
+Корень репозитория (где лежат AGENTS.md и доки) определяется через git, поэтому
+плагину не нужны абсолютные пути. Отчет пишется в формате schemas/verification-report.schema.json
+маркетплейса, чтобы ai-scrum/solo-sdlc могли взять вердикт панели в DoD.
+"""
+
+import os
+import json
+import asyncio
+import pathlib
+import tempfile
+import subprocess
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+REFERER = "https://github.com/shakhovskiya-create/shakhoff-claude-marketplace"
+
+# --- Модели панели ---------------------------------------------------------
+# Слаги проверены по live API OpenRouter. effort: xhigh|high|medium|low|minimal|none.
+# ВАЖНО: OpenRouter резервирует бюджет reasoning как процент от max_tokens
+# (xhigh=95%, high=80%, medium=50%). Остаток идет на финальный ответ. При xhigh и
+# скромном max_tokens на JSON-ответ остается слишком мало -> усеченный/битый JSON.
+# Поэтому держим high у всех и даем MAX_TOKENS с запасом под review_md.
+# temperature НЕ шлем: gpt-5.5 ее не принимает, остальным для ревью она не нужна.
+MODELS: list[dict[str, Any]] = [
+    {"id": "google/gemini-3.5-flash", "effort": "high"},
+    {"id": "openai/gpt-5.5",          "effort": "high"},
+    {"id": "z-ai/glm-5.1",            "effort": "high"},
+    {"id": "qwen/qwen3.7-max",        "effort": "high"},
+]
+
+SEED = 7
+# Бюджет reasoning при high = 0.8 * MAX_TOKENS, остальное под ответ. 32000 -> ~6400
+# токенов на JSON review_md, чего хватает на полный отзыв. Переопределяется env.
+MAX_TOKENS = int(os.environ.get("REVIEW_MAX_TOKENS", "32000"))
+HTTP_TIMEOUT = 240
+
+PROJECT_DOCS = ["CLAUDE.md", "WORKPLAN.md", "HANDOFF.md"]
+
+# unanimous: PASS только если ВСЕ неснятые модели PASS (по умолчанию).
+# majority: PASS если PASS у большинства неснятых. WAIVE считается нейтральным.
+POLICY = os.environ.get("REVIEW_POLICY", "unanimous")
+
+
+def _root() -> pathlib.Path:
+    env = os.environ.get("PROJECT_ROOT")
+    if env:
+        return pathlib.Path(env).resolve()
+    try:
+        top = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        if top:
+            return pathlib.Path(top).resolve()
+    except Exception:
+        pass
+    return pathlib.Path(".").resolve()
+
+
+def load_contract(root: pathlib.Path) -> str:
+    """AGENTS.md как контракт ревьюера. Режем блоки, зовущие недоступные внешней
+    модели тулы (GitNexus) и локальную инфру (Cursor Cloud).
+
+    Отсутствие AGENTS.md - не баг кода, а отсутствие контракта: бросаем понятный
+    FileNotFoundError, run_panel превратит его в чистый FAIL без вызовов API."""
+    p = root / "AGENTS.md"
+    if not p.exists():
+        raise FileNotFoundError(
+            f"AGENTS.md not found at {p}. Create it or set PROJECT_ROOT to the repo root."
+        )
+    txt = p.read_text(encoding="utf-8")
+    txt = txt.split("<!-- gitnexus:start -->")[0]
+    txt = txt.split("## Cursor Cloud specific instructions")[0]
+    return txt.strip()
+
+
+def read_files(root: pathlib.Path, names: list[str]) -> str:
+    out = []
+    for rel in names:
+        p = root / rel
+        body = p.read_text(encoding="utf-8") if p.exists() else "MISSING"
+        out.append(f"=== {rel} ===\n{body}")
+    return "\n\n".join(out) if out else "(none provided)"
+
+
+BRIDGE = (
+    "You are one of several INDEPENDENT reviewers run in parallel. "
+    "You CANNOT run commands or open files yourself. All available context is provided below. "
+    "Judge strictly on it. If mandatory context required by AGENTS.md is absent, that is an "
+    "evidence gap and you must return FAIL. Put your full review (AGENTS.md output format) into "
+    "the review_md field."
+)
+
+RESPONSE_FORMAT = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "panel_review",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "verdict": {"type": "string", "enum": ["PASS", "FAIL", "WAIVE"]},
+                "blocking_count": {"type": "integer"},
+                "high_count": {"type": "integer"},
+                "review_md": {"type": "string"},
+            },
+            "required": ["verdict", "blocking_count", "high_count", "review_md"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+async def _ask(client: httpx.AsyncClient, model: dict[str, Any], api_key: str,
+               system: str, user: str) -> dict:
+    body = {
+        "model": model["id"],
+        "max_tokens": MAX_TOKENS,
+        "seed": SEED,  # снижает разброс финального sampling; для reasoning-моделей
+                       # НЕ гарантирует полный детерминизм (цепочка рассуждений стохастична).
+        "reasoning": {"effort": model["effort"], "exclude": True},
+        "response_format": RESPONSE_FORMAT,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+    }
+    try:
+        r = await client.post(
+            OPENROUTER_URL,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "HTTP-Referer": REFERER,
+                "X-Title": "claude-code-review-panel",
+            },
+            json=body,
+        )
+        r.raise_for_status()
+        content = r.json()["choices"][0]["message"]["content"]
+        data = json.loads(content)
+        v = str(data.get("verdict", "")).upper()
+        if v not in ("PASS", "FAIL", "WAIVE"):
+            raise ValueError(f"bad verdict: {v!r}")
+        return {
+            "model": model["id"],
+            "verdict": v,
+            "blocking": int(data.get("blocking_count", 0)),
+            "high": int(data.get("high_count", 0)),
+            "review_md": data.get("review_md", ""),
+        }
+    except httpx.HTTPStatusError as e:
+        # Различаем сетевые/биллинговые отказы, чтобы не искали баг в коде.
+        code = e.response.status_code
+        msg = {429: "RATE_LIMITED", 402: "INSUFFICIENT_CREDITS"}.get(code, f"HTTP {code}")
+        return {
+            "model": model["id"], "verdict": "FAIL", "blocking": 1, "high": 0,
+            "review_md": f"REVIEWER ERROR: {msg}: {e}",
+        }
+    except Exception as e:
+        # Fail-safe: упавший ревьюер (сеть, кривой JSON) НЕ дает PASS.
+        return {
+            "model": model["id"], "verdict": "FAIL", "blocking": 1, "high": 0,
+            "review_md": f"REVIEWER ERROR ({type(e).__name__}): {e}",
+        }
+
+
+def _aggregate(results: list[dict]) -> str:
+    """WAIVE нейтрален (ревьюер снял блокер по правилам контракта) и не учитывается.
+    unanimous: PASS если все неснятые - PASS. majority: PASS если PASS у большинства."""
+    active = [r for r in results if r["verdict"] != "WAIVE"]
+    if not active:
+        return "PASS"
+    passes = [r for r in active if r["verdict"] == "PASS"]
+    if POLICY == "majority":
+        return "PASS" if len(passes) > len(active) / 2 else "FAIL"
+    return "PASS" if len(passes) == len(active) else "FAIL"
+
+
+def build_report(result: dict, task_ref: str = "unspecified") -> dict:
+    """verification-report по схеме маркетплейса (schemas/verification-report.schema.json).
+    Каждая модель = один check категории static (модельное code-review без запуска)."""
+    checks = []
+    for r in result["reviews"]:
+        text = r.get("review_md") or ""
+        details = text[:2000] + ("... [TRUNCATED]" if len(text) > 2000 else "")
+        status = {"PASS": "pass", "WAIVE": "not_applicable"}.get(r["verdict"], "fail")
+        checks.append({
+            "name": f"cross-model review: {r['model']}",
+            "category": "static",
+            "status": status,
+            "evidence_kind": "log",
+            "details": details,
+        })
+    verdict = "pass" if result["verdict"] == "PASS" else "fail"
+    reason = ("all panel models PASS" if verdict == "pass"
+              else "not passed: " + ", ".join(result["not_passed"]))
+    return {
+        "task_ref": task_ref,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "verdict": verdict,
+        "verdict_reason": reason,
+        "checks": checks,
+        "produced_by": "review-panel",
+    }
+
+
+def _gate_fail(reason: str, task_ref: str) -> dict:
+    """FAIL без вызова моделей (нет ключа / нет AGENTS.md). Отдельный валидный
+    verification-report с одним check, чтобы не нарушать minItems схемы."""
+    report = {
+        "task_ref": task_ref,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "verdict": "fail",
+        "verdict_reason": reason,
+        "checks": [{
+            "name": "review-panel preflight",
+            "category": "static",
+            "status": "fail",
+            "evidence_kind": "log",
+            "details": reason,
+        }],
+        "produced_by": "review-panel",
+    }
+    return {
+        "verdict": "FAIL", "policy": POLICY, "passed": [], "waived": [],
+        "not_passed": ["preflight"], "reviews": [], "report": report,
+    }
+
+
+def _persist(result: dict, root: pathlib.Path, report_path: pathlib.Path | None) -> dict:
+    """Атомарная запись verification-report: пишем во временный файл и rename,
+    чтобы потребитель (ai-scrum DoD) не наткнулся на частично записанный JSON."""
+    rp = report_path or (root / ".review" / "review-panel-report.json")
+    try:
+        rp.parent.mkdir(parents=True, exist_ok=True)
+        # Уникальный temp в той же директории: параллельные прогоны не затирают
+        # друг другу запись, rename атомарен в пределах одной ФС.
+        fd, tmp = tempfile.mkstemp(dir=str(rp.parent), prefix=rp.name + ".", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(result["report"], fh, ensure_ascii=False, indent=2)
+            os.replace(tmp, rp)
+        except Exception:
+            pathlib.Path(tmp).unlink(missing_ok=True)
+            raise
+        result["report_path"] = str(rp)
+    except Exception as e:
+        result["report_path"] = f"WRITE FAILED: {type(e).__name__}: {e}"
+    return result
+
+
+async def run_panel(diff: str, code_paths: list[str] | None = None, evidence: str = "",
+                    root: pathlib.Path | None = None, task_ref: str = "unspecified",
+                    report_path: pathlib.Path | None = None) -> dict:
+    root = root or _root()
+    code_paths = code_paths or []
+
+    # Префлайт: без ключа и без контракта не тратим деньги на 4 вызова, отдаем clean FAIL.
+    api_key = os.environ.get("OPENROUTER_API_KEY")
+    if not api_key:
+        return _persist(_gate_fail("OPENROUTER_API_KEY not set", task_ref), root, report_path)
+    try:
+        contract = load_contract(root)
+    except FileNotFoundError as e:
+        return _persist(_gate_fail(str(e), task_ref), root, report_path)
+
+    system = contract + "\n\n" + BRIDGE
+    user = (
+        "=== PROJECT DOCS ===\n" + read_files(root, PROJECT_DOCS) + "\n\n"
+        "=== RELEVANT CODE (full path, not only diff) ===\n" + read_files(root, code_paths) + "\n\n"
+        "=== EVIDENCE (test logs / commit SHA / CI status) ===\n" + (evidence or "MISSING") + "\n\n"
+        "=== DIFF ===\n" + diff
+    )
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+        results = await asyncio.gather(*[_ask(client, m, api_key, system, user) for m in MODELS])
+
+    result = {
+        "verdict": _aggregate(results),
+        "policy": POLICY,
+        "passed": [r["model"] for r in results if r["verdict"] == "PASS"],
+        "waived": [r["model"] for r in results if r["verdict"] == "WAIVE"],
+        "not_passed": [r["model"] for r in results if r["verdict"] == "FAIL"],
+        "reviews": results,
+    }
+    result["report"] = build_report(result, task_ref)
+    return _persist(result, root, report_path)
