@@ -27,6 +27,9 @@ The 0.1.2 `.env` change drew a second review pass; all addressed:
 - **pre-push gate**: zero-OID detection is length-independent (works on
   SHA-256 repos, not just 40-char SHA-1); `--name-only` parsed with
   `splitlines()` so filenames with spaces survive.
+- **`REVIEW_POLICY` / `REVIEW_MAX_TOKENS` resolved at call time** (not frozen
+  at import), so a repo `.env` applies even when the MCP server was started
+  outside the target repo. Invalid `REVIEW_MAX_TOKENS` falls back to 32000.
 
 ### Marketplace 0.5.1 — CI green + review-panel hardening
 
